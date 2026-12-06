@@ -1,8 +1,6 @@
 # 博客上线指南（GitHub Pages）
 
-这是一个静态网站（`index.html` + `style.css` + `script.js`），已配置自动部署文件：
-
-- `.github/workflows/deploy-pages.yml`
+这是一个静态网站（`index.html` + `style.css` + `script.js`）。GitHub Pages 直接发布 `main` 分支根目录。
 
 ## 1. 推送到 GitHub 仓库
 
@@ -21,11 +19,12 @@ git push -u origin main
 
 1. 进入仓库 `Settings`
 2. 找到 `Pages`
-3. `Source` 选择 `GitHub Actions`
+3. 在 `Build and deployment` 的 `Source` 中选择 `Deploy from a branch`
+4. 选择 `main` 分支和 `/ (root)`，然后保存
 
 ## 3. 等待自动部署完成
 
-推送后会自动运行 `Deploy Static Site to GitHub Pages` 工作流。
+推送到 `main` 后，GitHub Pages 会自动发布。可在 `Actions` 查看 `pages build and deployment` 的运行结果。
 
 部署成功后，访问：
 
