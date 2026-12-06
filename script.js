@@ -3,6 +3,7 @@
 const news = [
   "2026.06: Started a research internship on language foundation models at Ant Group.",
   "2026.05: ForesightKV was accepted to ICML 2026.",
+  "2026.03: A Survey of Large Language Models was accepted for publication in Frontiers of Computer Science.",
   "2025.09: EASY-EP was accepted to NeurIPS 2025.",
   "2025.05: LongReD was accepted to ACL 2025.",
   "2025.04: Started a research internship on foundation models at ModelBest."
@@ -60,6 +61,18 @@ const PUBLICATION_SUMMARIES = {
   "DBLP:journals/corr/abs-2510-18480": [
     "This paper critically examines how efficiency is evaluated for diffusion language models and where current practice can be misleading.",
     "It provides a clearer evaluation perspective and recommendations for fairer, more informative efficiency comparisons."
+  ],
+  "DBLP:conf/emnlp/PengDLZLZ26": [
+    "Parallel Infilling Reading lets diffusion language models extract evidence from slots distributed through a long context.",
+    "Slot isolation and evidence-supervised training reduce repeated evidence and improve long-context question answering."
+  ],
+  "arXiv:2609.14320": [
+    "SpectralShift extends the context window of Gated DeltaNet by reshaping how its recurrent states retain information.",
+    "It adjusts the alpha projections and their learning rate during continual pretraining to strengthen long-range retrieval."
+  ],
+  "arXiv:2607.12395": [
+    "Ring-Zero studies how reinforcement learning with verifiable rewards scales to a trillion-parameter model.",
+    "It reports reasoning behaviors that emerge during training and evaluates reasoning traces alongside answer accuracy."
   ]
 };
 const researchHighlights = [
@@ -221,8 +234,8 @@ function parseBibBody(entryType, body) {
 }
 
 function isArxivPaper(entry) {
-  const journal = (entry.fields.journal || "").toLowerCase();
-  return entry.entryType === "article" || journal.includes("corr") || journal.includes("arxiv");
+  const journal = normalizeVenueLabel(entry.fields.journal);
+  return journal === "CoRR" || (entry.entryType === "article" && !journal);
 }
 
 function extractArxivId(entry) {
@@ -270,7 +283,7 @@ function buildArxivUrl(entry) {
     return `https://arxiv.org/abs/${id}`;
   }
   const title = entry.fields.title || "";
-  if (!title) return "";
+  if (!title || /^https?:\/\//i.test(cleanTex(entry.fields.url))) return "";
   return `https://arxiv.org/search/?query=${encodeURIComponent(title)}&searchtype=all`;
 }
 
@@ -290,6 +303,9 @@ function isFirstAuthorMine(entry) {
 }
 
 function isCoFirstAuthorMine(entry) {
+  const coFirstAuthors = parseAuthors(entry.fields.cofirstauthors);
+  if (coFirstAuthors.some((author) => normalizeName(author) === MY_NAME_NORMALIZED)) return true;
+
   const key = String(entry.key || "").toLowerCase();
   const title = String(entry.fields.title || "").toLowerCase();
   return key.includes("pengjdzf25") || title.includes("cafe: retrieval head-based coarse-to-fine information seeking to enhance multi-document qa capability");
@@ -313,7 +329,7 @@ function normalizeVenueLabel(rawVenue) {
   if (/EMNLP/i.test(venue)) return "EMNLP";
   if (/ICML|International Conference on Machine Learning/i.test(venue)) return "ICML";
   if (/NeurIPS/i.test(venue)) return "NeurIPS";
-  if (/CoRR|arXiv/i.test(venue)) return "CoRR";
+  if (/\b(?:CoRR|arXiv)\b/i.test(venue)) return "CoRR";
   return venue;
 }
 
@@ -387,12 +403,18 @@ function renderPublicationList(targetId, entries, type) {
     const venue = escapeHtml(normalizeVenueLabel(rawVenue));
     const year = escapeHtml(entry.fields.year || "");
     const arxivUrl = buildArxivUrl(entry);
+    const isPreprint = type === "arxiv";
+    const url = cleanTex(entry.fields.url);
+    const paperUrl = /^https?:\/\//i.test(url) ? escapeHtml(url) : arxivUrl;
+    const publisherUrl = !isPreprint && paperUrl !== arxivUrl ? paperUrl : "";
+    const titleLink = paperUrl ? `<a href="${paperUrl}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
     const authors = renderAuthors(parseAuthors(entry.fields.author || ""));
     const summary = escapeHtml(getPublicationSummary(entry));
     const isFirstMine = isFirstAuthorMine(entry);
     const isCoFirstMine = !isFirstMine && isCoFirstAuthorMine(entry);
-    const tagClass = type === "arxiv" ? "tag-arxiv" : "tag-conf";
-    const tagText = type === "arxiv" ? "arXiv" : "Conference";
+    const tagClass = isPreprint ? "tag-arxiv" : "tag-reviewed";
+    const publicationType = entry.entryType === "article" ? "Journal" : "Conference";
+    const tagText = isPreprint ? "arXiv" : publicationType;
     const compactMeta = `${venue}${venue && year ? ", " : ""}${year}`;
 
     li.innerHTML = `
@@ -400,16 +422,17 @@ function renderPublicationList(targetId, entries, type) {
         ${isFirstMine ? `<span class="first-author-marker">[First Author]</span> ` : ""}
         ${isCoFirstMine ? `<span class="co-first-author-marker">[Co-First Author]</span> ` : ""}
         ${title}. ${escapeHtml(compactMeta)}
-        <a href="${arxivUrl}" target="_blank" rel="noopener noreferrer">[arXiv]</a>
+        ${publisherUrl ? `<a href="${publisherUrl}" target="_blank" rel="noopener noreferrer">[Publisher]</a>` : ""}
+        ${arxivUrl ? `<a href="${arxivUrl}" target="_blank" rel="noopener noreferrer">[arXiv]</a>` : ""}
       </div>
       <span class="pub-tag ${tagClass}">${tagText}</span>
       ${isFirstMine ? `<span class="pub-tag tag-first">First Author</span>` : ""}
       ${isCoFirstMine ? `<span class="pub-tag tag-cofirst">Co-First Author</span>` : ""}
-      <div class="pub-title"><a href="${arxivUrl}" target="_blank" rel="noopener noreferrer">${title}</a></div>
+      <div class="pub-title">${titleLink}</div>
       <div class="pub-meta">${venue}${venue && year ? " · " : ""}${year}</div>
       <div class="pub-authors">${authors}</div>
       <div class="pub-summary">${summary}</div>
-      <div class="pub-links"><a href="${arxivUrl}" target="_blank" rel="noopener noreferrer">arXiv Link</a></div>
+      ${arxivUrl ? `<div class="pub-links"><a href="${arxivUrl}" target="_blank" rel="noopener noreferrer">arXiv Link</a></div>` : ""}
     `;
     container.appendChild(li);
   });
@@ -463,8 +486,8 @@ async function loadPublications() {
   }
   renderResearchHighlights(entries);
   const arxiv = entries.filter(isArxivPaper);
-  const conference = entries.filter((entry) => !isArxivPaper(entry));
-  renderPublicationList("pub-conf", conference, "conf");
+  const reviewed = entries.filter((entry) => !isArxivPaper(entry));
+  renderPublicationList("pub-reviewed", reviewed, "reviewed");
   renderPublicationList("pub-arxiv", arxiv, "arxiv");
 }
 
@@ -564,13 +587,13 @@ async function bootstrap() {
   try {
     await loadPublications();
   } catch (error) {
-    const conf = document.getElementById("pub-conf");
+    const reviewed = document.getElementById("pub-reviewed");
     const arxiv = document.getElementById("pub-arxiv");
     const tip = window.location.protocol === "file:"
       ? " Tip: run a local server in this folder, e.g. `python -m http.server 8000`, then open http://localhost:8000/"
       : "";
     const message = `<li class="pub-item">Publication loading failed: ${escapeHtml(error.message)}.${tip}</li>`;
-    conf.innerHTML = message;
+    reviewed.innerHTML = message;
     arxiv.innerHTML = message;
   }
 }
